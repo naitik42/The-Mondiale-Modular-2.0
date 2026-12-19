@@ -10,8 +10,8 @@ object AuthService {
 
     private val client = OkHttpClient()
 
-    interface AuthCallback {
-        fun onResult(
+    fun interface AuthCallback {
+            fun onResult(
             success: Boolean,
             message: String,
             accessToken: String? = null
