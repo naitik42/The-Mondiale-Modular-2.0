@@ -2,6 +2,8 @@
 package com.mondiale.modular
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -22,6 +24,8 @@ import androidx.compose.ui.unit.sp
 private val Navy = Color(0xFF101C32)
 private val Gold = Color(0xFFD6B15E)
 private val White = Color(0xFFF7F8FA)
+
+private val mainHandler = Handler(Looper.getMainLooper())
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,13 +108,8 @@ fun MondialeApp() {
                     }
                 }
 
-                "employee" -> {
-                    EmployeeScreen()
-                }
-
-                "admin" -> {
-                    AdminScreen()
-                }
+                "employee" -> EmployeeScreen()
+                "admin" -> AdminScreen()
             }
 
             Spacer(Modifier.height(45.dp))
@@ -172,6 +171,8 @@ fun EmployeeScreen() {
 fun EmployeeLoginForm() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
 
     Text("Employee Login", color = White, fontSize = 21.sp)
 
@@ -185,12 +186,40 @@ fun EmployeeLoginForm() {
 
     Spacer(Modifier.height(22.dp))
 
-    PortalButton("LOGIN") {
-        // Supabase authentication will be connected next.
+    PortalButton(
+        title = if (loading) "PLEASE WAIT..." else "LOGIN",
+        enabled = !loading
+    ) {
+        if (email.isBlank() || password.isBlank()) {
+            message = "Please enter email and password."
+        } else {
+            loading = true
+            message = "Connecting to Supabase..."
+
+            AuthService.login(
+                email.trim(),
+                password
+            ) { success, result, token ->
+
+                mainHandler.post {
+                    loading = false
+                    message = if (success && token != null) {
+                        "Authentication successful! Employee approval verification is still pending."
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    if (message.isNotBlank()) {
+        Spacer(Modifier.height(12.dp))
+        Text(message, color = Gold, fontSize = 13.sp)
     }
 
     Text(
-        "Login will work after backend connection.",
+        "Employee access requires account and approval verification.",
         color = Color.LightGray,
         fontSize = 12.sp
     )
@@ -203,8 +232,14 @@ fun EmployeeRegistrationForm() {
     var mobile by remember { mutableStateOf("") }
     var department by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("Factory") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
 
-    Text("New Employee Registration", color = White, fontSize = 21.sp)
+    Text(
+        "New Employee Registration",
+        color = White,
+        fontSize = 21.sp
+    )
 
     Spacer(Modifier.height(18.dp))
 
@@ -224,7 +259,11 @@ fun EmployeeRegistrationForm() {
 
     Spacer(Modifier.height(18.dp))
 
-    Text("Work Location", color = Gold, fontWeight = FontWeight.Bold)
+    Text(
+        "Work Location",
+        color = Gold,
+        fontWeight = FontWeight.Bold
+    )
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf("Factory", "Office").forEach { option ->
@@ -242,8 +281,43 @@ fun EmployeeRegistrationForm() {
 
     Spacer(Modifier.height(22.dp))
 
-    PortalButton("SUBMIT REGISTRATION") {
-        // Registration and Admin approval will be connected next.
+    PortalButton(
+        title = if (loading) "PLEASE WAIT..." else "SUBMIT REGISTRATION",
+        enabled = !loading
+    ) {
+        if (
+            email.isBlank() ||
+            password.isBlank() ||
+            mobile.isBlank() ||
+            department.isBlank()
+        ) {
+            message = "Please complete all fields."
+        } else if (password.length < 6) {
+            message = "Password must have at least 6 characters."
+        } else {
+            loading = true
+            message = "Submitting registration..."
+
+            AuthService.register(
+                email.trim(),
+                password
+            ) { success, result, _ ->
+
+                mainHandler.post {
+                    loading = false
+                    message = if (success) {
+                        "Account created. Check your email if confirmation is required. Admin approval is still pending."
+                    } else {
+                        result
+                    }
+                }
+            }
+        }
+    }
+
+    if (message.isNotBlank()) {
+        Spacer(Modifier.height(12.dp))
+        Text(message, color = Gold, fontSize = 13.sp)
     }
 
     Text(
@@ -284,7 +358,7 @@ fun AdminScreen() {
     Spacer(Modifier.height(22.dp))
 
     PortalButton("ADMIN LOGIN") {
-        // Only the authorized Supabase owner will be allowed.
+        // Admin authentication will be connected separately.
     }
 
     Text(
@@ -326,10 +400,12 @@ fun AppField(
 @Composable
 fun PortalButton(
     title: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
