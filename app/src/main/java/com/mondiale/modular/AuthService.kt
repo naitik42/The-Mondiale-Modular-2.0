@@ -1,4 +1,3 @@
-
 package com.mondiale.modular
 
 import okhttp3.*
@@ -10,35 +9,23 @@ object AuthService {
 
     private val client = OkHttpClient()
 
-    fun interface AuthCallback {
-            fun onResult(
-            success: Boolean,
-            message: String,
-            accessToken: String?
-         )
-    }
-
     fun register(
         email: String,
         password: String,
-        callback: AuthCallback
+        callback: (Boolean, String, String?) -> Unit
     ) {
         val body = JSONObject().apply {
             put("email", email)
             put("password", password)
         }
 
-        sendRequest(
-            "/auth/v1/signup",
-            body,
-            callback
-        )
+        sendRequest("/auth/v1/signup", body, callback)
     }
 
     fun login(
         email: String,
         password: String,
-        callback: AuthCallback
+        callback: (Boolean, String, String?) -> Unit
     ) {
         val body = JSONObject().apply {
             put("email", email)
@@ -55,7 +42,7 @@ object AuthService {
     private fun sendRequest(
         endpoint: String,
         data: JSONObject,
-        callback: AuthCallback
+        callback: (Boolean, String, String?) -> Unit
     ) {
         val requestBody = RequestBody.create(
             "application/json; charset=utf-8".toMediaType(),
@@ -63,13 +50,8 @@ object AuthService {
         )
 
         val request = Request.Builder()
-            .url(
-                SupabaseConfig.PROJECT_URL.trimEnd('/') + endpoint
-            )
-            .addHeader(
-                "apikey",
-                SupabaseConfig.PUBLISHABLE_KEY
-            )
+            .url(SupabaseConfig.PROJECT_URL.trimEnd('/') + endpoint)
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
             .addHeader("Content-Type", "application/json")
             .post(requestBody)
             .build()
@@ -80,10 +62,11 @@ object AuthService {
                 call: Call,
                 e: IOException
             ) {
-                callback.onResult(
+                callback(
                     false,
-                    "Network error. Please try again.", null
-                 )
+                    "Network error. Please try again.",
+                    null
+                )
             }
 
             override fun onResponse(
@@ -91,27 +74,34 @@ object AuthService {
                 response: Response
             ) {
                 response.use {
-                    val responseText =
-                        it.body?.string().orEmpty()
+                    val responseText = it.body?.string().orEmpty()
 
                     if (it.isSuccessful) {
-                        val json = JSONObject(responseText)
-
-                        val token =
-                            json.optString("access_token")
+                        try {
+                            val json = JSONObject(responseText)
+                            val token = json.optString("access_token")
                                 .takeIf { value -> value.isNotBlank() }
 
-                        callback.onResult(
-                            true,
-                            if (token == null)
-                                "Registration submitted. Check your email if confirmation is required."
-                            else
-                                "Authentication successful.",
-                            token
-                        )
+                            callback(
+                                true,
+                                if (token == null)
+                                    "Registration submitted. Check your email if confirmation is required."
+                                else
+                                    "Authentication successful.",
+                                token
+                            )
+                        } catch (e: Exception) {
+                            callback(
+                                false,
+                                "Unexpected server response.",
+                                null
+                            )
+                        }
                     } else {
-                       "Authentication failed. Check your details or email confirmation.",
-null
+                        callback(
+                            false,
+                            "Authentication failed. Check your details or email confirmation.",
+                            null
                         )
                     }
                 }
