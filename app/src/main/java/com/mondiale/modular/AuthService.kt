@@ -14,8 +14,8 @@ object AuthService {
             fun onResult(
             success: Boolean,
             message: String,
-            accessToken: String? = null
-        )
+            accessToken: String?
+         )
     }
 
     fun register(
@@ -82,8 +82,8 @@ object AuthService {
             ) {
                 callback.onResult(
                     false,
-                    "Network error. Please try again."
-                )
+                    "Network error. Please try again." null
+                 )
             }
 
             override fun onResponse(
@@ -110,9 +110,8 @@ object AuthService {
                             token
                         )
                     } else {
-                        callback.onResult(
-                            false,
-                            "Authentication failed. Check your details or email confirmation."
+                       "Authentication failed. Check your details or email confirmation.",
+null
                         )
                     }
                 }
