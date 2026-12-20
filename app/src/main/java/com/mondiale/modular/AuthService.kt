@@ -82,7 +82,7 @@ object AuthService {
             ) {
                 callback.onResult(
                     false,
-                    "Network error. Please try again." null
+                    "Network error. Please try again.", null
                  )
             }
 
