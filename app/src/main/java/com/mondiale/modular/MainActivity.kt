@@ -4,6 +4,9 @@ package com.mondiale.modular
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -28,10 +31,39 @@ private val White = Color(0xFFF7F8FA)
 private val mainHandler = Handler(Looper.getMainLooper())
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        handleAuthIntent(intent)
+
         setContent {
             MondialeApp()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    private fun handleAuthIntent(intent: Intent?) {
+        val data: Uri = intent?.data ?: return
+
+        if (data.scheme == "mondiale" && data.host == "auth-callback") {
+            val error = data.getQueryParameter("error_description")
+                ?: data.getQueryParameter("error")
+
+            val message = when {
+                !error.isNullOrBlank() ->
+                    "Email verification issue: $error"
+
+                else ->
+                    "Verification link opened. Please try logging in with your email and password."
+            }
+
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 }

@@ -1,3 +1,4 @@
+
 package com.mondiale.modular
 
 import okhttp3.*
@@ -9,6 +10,8 @@ object AuthService {
 
     private val client = OkHttpClient()
 
+    private val redirectUrl = "mondiale://auth-callback"
+
     fun register(
         email: String,
         password: String,
@@ -19,7 +22,11 @@ object AuthService {
             put("password", password)
         }
 
-        sendRequest("/auth/v1/signup", body, callback)
+        sendRequest(
+            "/auth/v1/signup?redirect_to=mondiale%3A%2F%2Fauth-callback",
+            body,
+            callback
+        )
     }
 
     fun login(
@@ -58,10 +65,7 @@ object AuthService {
 
         client.newCall(request).enqueue(object : Callback {
 
-            override fun onFailure(
-                call: Call,
-                e: IOException
-            ) {
+            override fun onFailure(call: Call, e: IOException) {
                 callback(
                     false,
                     "Network error. Please try again.",
@@ -69,10 +73,7 @@ object AuthService {
                 )
             }
 
-            override fun onResponse(
-                call: Call,
-                response: Response
-            ) {
+            override fun onResponse(call: Call, response: Response) {
                 response.use {
                     val responseText = it.body?.string().orEmpty()
 
@@ -85,7 +86,7 @@ object AuthService {
                             callback(
                                 true,
                                 if (token == null)
-                                    "Registration submitted. Check your email if confirmation is required."
+                                    "Registration submitted. Check your email for verification."
                                 else
                                     "Authentication successful.",
                                 token
@@ -100,7 +101,7 @@ object AuthService {
                     } else {
                         callback(
                             false,
-                            "Authentication failed. Check your details or email confirmation.",
+                            "Authentication failed. Please check your details or email confirmation.",
                             null
                         )
                     }
