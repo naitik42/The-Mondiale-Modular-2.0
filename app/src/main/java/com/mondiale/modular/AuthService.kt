@@ -4,13 +4,12 @@ package com.mondiale.modular
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.IOException
 
 object AuthService {
 
     private val client = OkHttpClient()
-
-    private val redirectUrl = "mondiale://auth-callback"
 
     fun register(
         email: String,
@@ -46,6 +45,124 @@ object AuthService {
         )
     }
 
+    fun adminLogin(
+        email: String,
+        password: String,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val body = JSONObject().apply {
+            put("email", email)
+            put("password", password)
+        }
+
+        val requestBody = RequestBody.create(
+            "application/json; charset=utf-8".toMediaType(),
+            body.toString()
+        )
+
+        val request = Request.Builder()
+            .url(
+                SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/auth/v1/token?grant_type=password"
+            )
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Content-Type", "application/json")
+            .post(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Network error. Please try again.")
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val responseText = response.use {
+                    it.body?.string().orEmpty()
+                }
+
+                if (!response.isSuccessful) {
+                    callback(
+                        false,
+                        "Login failed. Check your email and password."
+                    )
+                    return
+                }
+
+                try {
+                    val json = JSONObject(responseText)
+                    val token = json.optString("access_token")
+                    val userId = json.optJSONObject("user")
+                        ?.optString("id").orEmpty()
+
+                    if (token.isBlank() || userId.isBlank()) {
+                        callback(false, "Invalid authentication response.")
+                        return
+                    }
+
+                    verifyAdmin(userId, token, callback)
+
+                } catch (e: Exception) {
+                    callback(false, "Unable to verify Admin account.")
+                }
+            }
+        })
+    }
+
+    private fun verifyAdmin(
+        userId: String,
+        token: String,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val url = SupabaseConfig.PROJECT_URL.trimEnd('/') +
+            "/rest/v1/owner_accounts" +
+            "?select=user_id" +
+            "&user_id=eq.$userId" +
+            "&active=eq.true"
+
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer $token")
+            .addHeader("Accept", "application/json")
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Admin verification network error.")
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    if (!it.isSuccessful) {
+                        callback(false, "Admin verification failed.")
+                        return
+                    }
+
+                    try {
+                        val result = JSONArray(
+                            it.body?.string().orEmpty()
+                        )
+
+                        if (result.length() > 0) {
+                            callback(true, "Admin login successful!")
+                        } else {
+                            callback(
+                                false,
+                                "Access denied. This account is not an active Admin."
+                            )
+                        }
+
+                    } catch (e: Exception) {
+                        callback(false, "Unable to read Admin verification.")
+                    }
+                }
+            }
+        })
+    }
+
     private fun sendRequest(
         endpoint: String,
         data: JSONObject,
@@ -57,7 +174,9 @@ object AuthService {
         )
 
         val request = Request.Builder()
-            .url(SupabaseConfig.PROJECT_URL.trimEnd('/') + endpoint)
+            .url(
+                SupabaseConfig.PROJECT_URL.trimEnd('/') + endpoint
+            )
             .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
             .addHeader("Content-Type", "application/json")
             .post(requestBody)
@@ -66,11 +185,7 @@ object AuthService {
         client.newCall(request).enqueue(object : Callback {
 
             override fun onFailure(call: Call, e: IOException) {
-                callback(
-                    false,
-                    "Network error. Please try again.",
-                    null
-                )
+                callback(false, "Network error. Please try again.", null)
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -92,16 +207,12 @@ object AuthService {
                                 token
                             )
                         } catch (e: Exception) {
-                            callback(
-                                false,
-                                "Unexpected server response.",
-                                null
-                            )
+                            callback(false, "Unexpected server response.", null)
                         }
                     } else {
                         callback(
                             false,
-                            "Authentication failed. Please check your details or email confirmation.",
+                            "Authentication failed. Check your details or email confirmation.",
                             null
                         )
                     }

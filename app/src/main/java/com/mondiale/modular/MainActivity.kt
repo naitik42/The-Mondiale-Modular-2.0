@@ -359,10 +359,13 @@ fun EmployeeRegistrationForm() {
     )
 }
 
+
 @Composable
 fun AdminScreen() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
 
     Text(
         "ADMIN PORTAL",
@@ -381,20 +384,52 @@ fun AdminScreen() {
 
     Spacer(Modifier.height(22.dp))
 
-    AppField("Admin Email", email) { email = it }
+    AppField("Admin Email", email) {
+        email = it
+    }
 
     Spacer(Modifier.height(12.dp))
 
-    AppField("Admin Password", password, true) { password = it }
+    AppField("Admin Password", password, true) {
+        password = it
+    }
 
     Spacer(Modifier.height(22.dp))
 
-    PortalButton("ADMIN LOGIN") {
-        // Admin authentication will be connected separately.
+    PortalButton(
+        title = if (loading) "VERIFYING..." else "ADMIN LOGIN",
+        enabled = !loading
+    ) {
+        if (email.isBlank() || password.isBlank()) {
+            message = "Please enter email and password."
+        } else {
+            loading = true
+            message = "Verifying Admin account..."
+
+            AuthService.adminLogin(
+                email.trim(),
+                password
+            ) { success, result ->
+
+                mainHandler.post {
+                    loading = false
+                    message = result
+                }
+            }
+        }
+    }
+
+    if (message.isNotBlank()) {
+        Spacer(Modifier.height(15.dp))
+        Text(
+            message,
+            color = Gold,
+            fontSize = 13.sp
+        )
     }
 
     Text(
-        "Admin access will be verified securely by the backend.",
+        "Only authorized and active Admin accounts can log in.",
         color = Color.LightGray,
         fontSize = 12.sp
     )
