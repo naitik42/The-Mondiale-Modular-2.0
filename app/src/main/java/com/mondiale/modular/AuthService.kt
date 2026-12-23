@@ -6,6 +6,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.IOException
+import java.net.URLEncoder
 
 object AuthService {
 
@@ -45,6 +46,101 @@ object AuthService {
         )
     }
 
+    fun requestPasswordReset(
+        email: String,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val redirect = URLEncoder.encode(
+            "mondiale://auth-callback",
+            "UTF-8"
+        )
+
+        val body = JSONObject().apply {
+            put("email", email)
+        }
+
+        val requestBody = RequestBody.create(
+            "application/json; charset=utf-8".toMediaType(),
+            body.toString()
+        )
+
+        val request = Request.Builder()
+            .url(
+                SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/auth/v1/recover?redirect_to=$redirect"
+            )
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Content-Type", "application/json")
+            .post(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Network error. Please try again.")
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    if (it.isSuccessful) {
+                        callback(
+                            true,
+                            "Password reset email sent. Check your inbox."
+                        )
+                    } else {
+                        callback(
+                            false,
+                            "Unable to send reset email. Please try again."
+                        )
+                    }
+                }
+            }
+        })
+    }
+
+    fun updatePassword(
+        accessToken: String,
+        newPassword: String,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val body = JSONObject().apply {
+            put("password", newPassword)
+        }
+
+        val requestBody = RequestBody.create(
+            "application/json; charset=utf-8".toMediaType(),
+            body.toString()
+        )
+
+        val request = Request.Builder()
+            .url(
+                SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/auth/v1/user"
+            )
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer $accessToken")
+            .addHeader("Content-Type", "application/json")
+            .patch(requestBody)
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Network error. Please try again.")
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    callback(
+                        it.isSuccessful,
+                        if (it.isSuccessful)
+                            "Password updated successfully!"
+                        else
+                            "Password update failed. Request a new reset link."
+                    )
+                }
+            }
+        })
+    }
+
     fun adminLogin(
         email: String,
         password: String,
@@ -71,7 +167,6 @@ object AuthService {
             .build()
 
         client.newCall(request).enqueue(object : Callback {
-
             override fun onFailure(call: Call, e: IOException) {
                 callback(false, "Network error. Please try again.")
             }
@@ -82,10 +177,7 @@ object AuthService {
                 }
 
                 if (!response.isSuccessful) {
-                    callback(
-                        false,
-                        "Login failed. Check your email and password."
-                    )
+                    callback(false, "Login failed. Check your email and password.")
                     return
                 }
 
@@ -129,7 +221,6 @@ object AuthService {
             .build()
 
         client.newCall(request).enqueue(object : Callback {
-
             override fun onFailure(call: Call, e: IOException) {
                 callback(false, "Admin verification network error.")
             }
@@ -154,7 +245,6 @@ object AuthService {
                                 "Access denied. This account is not an active Admin."
                             )
                         }
-
                     } catch (e: Exception) {
                         callback(false, "Unable to read Admin verification.")
                     }
@@ -183,7 +273,6 @@ object AuthService {
             .build()
 
         client.newCall(request).enqueue(object : Callback {
-
             override fun onFailure(call: Call, e: IOException) {
                 callback(false, "Network error. Please try again.", null)
             }

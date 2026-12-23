@@ -27,18 +27,21 @@ import androidx.compose.ui.unit.sp
 private val Navy = Color(0xFF101C32)
 private val Gold = Color(0xFFD6B15E)
 private val White = Color(0xFFF7F8FA)
-
 private val mainHandler = Handler(Looper.getMainLooper())
 
 class MainActivity : ComponentActivity() {
 
+    private var recoveryToken by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         handleAuthIntent(intent)
 
         setContent {
-            MondialeApp()
+            MondialeApp(
+                recoveryToken = recoveryToken,
+                onRecoveryComplete = { recoveryToken = null }
+            )
         }
     }
 
@@ -49,27 +52,46 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAuthIntent(intent: Intent?) {
-        val data: Uri = intent?.data ?: return
+        val data = intent?.data ?: return
 
         if (data.scheme == "mondiale" && data.host == "auth-callback") {
+            val fragmentParams = Uri.parse(
+                "https://callback.example/?${data.fragment.orEmpty()}"
+            )
+
+            val token = data.getQueryParameter("access_token")
+                ?: fragmentParams.getQueryParameter("access_token")
+
+            val type = data.getQueryParameter("type")
+                ?: fragmentParams.getQueryParameter("type")
+
             val error = data.getQueryParameter("error_description")
-                ?: data.getQueryParameter("error")
+                ?: fragmentParams.getQueryParameter("error_description")
 
-            val message = when {
-                !error.isNullOrBlank() ->
-                    "Email verification issue: $error"
-
-                else ->
-                    "Verification link opened. Please try logging in with your email and password."
+            if (!error.isNullOrBlank()) {
+                Toast.makeText(
+                    this,
+                    "Recovery link error. Request a new link.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else if (!token.isNullOrBlank() && type == "recovery") {
+                recoveryToken = token
+            } else {
+                Toast.makeText(
+                    this,
+                    "Verification link opened. Please log in.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 }
 
 @Composable
-fun MondialeApp() {
+fun MondialeApp(
+    recoveryToken: String?,
+    onRecoveryComplete: () -> Unit
+) {
     var screen by remember { mutableStateOf("home") }
 
     MaterialTheme {
@@ -99,49 +121,56 @@ fun MondialeApp() {
 
             Spacer(Modifier.height(35.dp))
 
-            if (screen != "home") {
-                OutlinedButton(
-                    onClick = { screen = "home" },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Gold
-                    )
-                ) {
-                    Text("← Back to Home")
-                }
-
-                Spacer(Modifier.height(25.dp))
-            }
-
-            when (screen) {
-                "home" -> {
-                    Text(
-                        "Welcome",
-                        color = White,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        "Choose your portal to continue",
-                        color = Color.LightGray
-                    )
-
-                    Spacer(Modifier.height(35.dp))
-
-                    PortalButton("EMPLOYEE PORTAL") {
-                        screen = "employee"
+            if (!recoveryToken.isNullOrBlank()) {
+                NewPasswordScreen(
+                    token = recoveryToken,
+                    onComplete = onRecoveryComplete
+                )
+            } else {
+                if (screen != "home") {
+                    OutlinedButton(
+                        onClick = { screen = "home" },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Gold
+                        )
+                    ) {
+                        Text("← Back to Home")
                     }
 
-                    Spacer(Modifier.height(18.dp))
-
-                    PortalButton("ADMIN PORTAL") {
-                        screen = "admin"
-                    }
+                    Spacer(Modifier.height(25.dp))
                 }
 
-                "employee" -> EmployeeScreen()
-                "admin" -> AdminScreen()
+                when (screen) {
+                    "home" -> {
+                        Text(
+                            "Welcome",
+                            color = White,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "Choose your portal to continue",
+                            color = Color.LightGray
+                        )
+
+                        Spacer(Modifier.height(35.dp))
+
+                        PortalButton("EMPLOYEE PORTAL") {
+                            screen = "employee"
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        PortalButton("ADMIN PORTAL") {
+                            screen = "admin"
+                        }
+                    }
+
+                    "employee" -> EmployeeScreen()
+                    "admin" -> AdminScreen()
+                }
             }
 
             Spacer(Modifier.height(45.dp))
@@ -228,11 +257,7 @@ fun EmployeeLoginForm() {
             loading = true
             message = "Connecting to Supabase..."
 
-            AuthService.login(
-                email.trim(),
-                password
-            ) { success, result, token ->
-
+            AuthService.login(email.trim(), password) { success, result, token ->
                 mainHandler.post {
                     loading = false
                     message = if (success && token != null) {
@@ -267,11 +292,7 @@ fun EmployeeRegistrationForm() {
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
-    Text(
-        "New Employee Registration",
-        color = White,
-        fontSize = 21.sp
-    )
+    Text("New Employee Registration", color = White, fontSize = 21.sp)
 
     Spacer(Modifier.height(18.dp))
 
@@ -291,11 +312,7 @@ fun EmployeeRegistrationForm() {
 
     Spacer(Modifier.height(18.dp))
 
-    Text(
-        "Work Location",
-        color = Gold,
-        fontWeight = FontWeight.Bold
-    )
+    Text("Work Location", color = Gold, fontWeight = FontWeight.Bold)
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf("Factory", "Office").forEach { option ->
@@ -317,11 +334,8 @@ fun EmployeeRegistrationForm() {
         title = if (loading) "PLEASE WAIT..." else "SUBMIT REGISTRATION",
         enabled = !loading
     ) {
-        if (
-            email.isBlank() ||
-            password.isBlank() ||
-            mobile.isBlank() ||
-            department.isBlank()
+        if (email.isBlank() || password.isBlank() ||
+            mobile.isBlank() || department.isBlank()
         ) {
             message = "Please complete all fields."
         } else if (password.length < 6) {
@@ -330,11 +344,7 @@ fun EmployeeRegistrationForm() {
             loading = true
             message = "Submitting registration..."
 
-            AuthService.register(
-                email.trim(),
-                password
-            ) { success, result, _ ->
-
+            AuthService.register(email.trim(), password) { success, result, _ ->
                 mainHandler.post {
                     loading = false
                     message = if (success) {
@@ -359,13 +369,13 @@ fun EmployeeRegistrationForm() {
     )
 }
 
-
 @Composable
 fun AdminScreen() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var forgotPassword by remember { mutableStateOf(false) }
 
     Text(
         "ADMIN PORTAL",
@@ -377,55 +387,83 @@ fun AdminScreen() {
     Spacer(Modifier.height(15.dp))
 
     Text(
-        "Authorized Owner Login",
+        if (forgotPassword) "Reset Admin Password" else "Authorized Owner Login",
         color = White,
         fontSize = 17.sp
     )
 
     Spacer(Modifier.height(22.dp))
 
-    AppField("Admin Email", email) {
-        email = it
-    }
+    AppField("Admin Email", email) { email = it }
 
-    Spacer(Modifier.height(12.dp))
+    if (!forgotPassword) {
+        Spacer(Modifier.height(12.dp))
+        AppField("Admin Password", password, true) { password = it }
 
-    AppField("Admin Password", password, true) {
-        password = it
-    }
+        Spacer(Modifier.height(22.dp))
 
-    Spacer(Modifier.height(22.dp))
+        PortalButton(
+            title = if (loading) "VERIFYING..." else "ADMIN LOGIN",
+            enabled = !loading
+        ) {
+            if (email.isBlank() || password.isBlank()) {
+                message = "Please enter email and password."
+            } else {
+                loading = true
+                message = "Verifying Admin account..."
 
-    PortalButton(
-        title = if (loading) "VERIFYING..." else "ADMIN LOGIN",
-        enabled = !loading
-    ) {
-        if (email.isBlank() || password.isBlank()) {
-            message = "Please enter email and password."
-        } else {
-            loading = true
-            message = "Verifying Admin account..."
-
-            AuthService.adminLogin(
-                email.trim(),
-                password
-            ) { success, result ->
-
-                mainHandler.post {
-                    loading = false
-                    message = result
+                AuthService.adminLogin(email.trim(), password) { _, result ->
+                    mainHandler.post {
+                        loading = false
+                        message = result
+                    }
                 }
             }
+        }
+
+        TextButton(
+            onClick = {
+                forgotPassword = true
+                message = ""
+            }
+        ) {
+            Text("Forgot Password?", color = Gold)
+        }
+    } else {
+        Spacer(Modifier.height(20.dp))
+
+        PortalButton(
+            title = if (loading) "SENDING..." else "SEND RESET EMAIL",
+            enabled = !loading
+        ) {
+            if (email.isBlank()) {
+                message = "Please enter your Admin email."
+            } else {
+                loading = true
+                message = "Sending reset email..."
+
+                AuthService.requestPasswordReset(email.trim()) { success, result ->
+                    mainHandler.post {
+                        loading = false
+                        message = result
+                    }
+                }
+            }
+        }
+
+        TextButton(
+            onClick = {
+                forgotPassword = false
+                message = ""
+            }
+        ) {
+            Text("Back to Admin Login", color = Gold)
         }
     }
 
     if (message.isNotBlank()) {
         Spacer(Modifier.height(15.dp))
-        Text(
-            message,
-            color = Gold,
-            fontSize = 13.sp
-        )
+        Text(message, color = Gold, fontSize = 13.sp)
     }
 
     Text(
@@ -433,6 +471,66 @@ fun AdminScreen() {
         color = Color.LightGray,
         fontSize = 12.sp
     )
+}
+
+@Composable
+fun NewPasswordScreen(
+    token: String,
+    onComplete: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    Text(
+        "CREATE NEW PASSWORD",
+        color = Gold,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold
+    )
+
+    Spacer(Modifier.height(25.dp))
+
+    AppField("New Password", password, true) { password = it }
+
+    Spacer(Modifier.height(12.dp))
+
+    AppField("Confirm New Password", confirmPassword, true) {
+        confirmPassword = it
+    }
+
+    Spacer(Modifier.height(22.dp))
+
+    PortalButton(
+        title = if (loading) "UPDATING..." else "UPDATE PASSWORD",
+        enabled = !loading
+    ) {
+        if (password.length < 6) {
+            message = "Password must have at least 6 characters."
+        } else if (password != confirmPassword) {
+            message = "Passwords do not match."
+        } else {
+            loading = true
+            message = "Updating password..."
+
+            AuthService.updatePassword(token, password) { success, result ->
+                mainHandler.post {
+                    loading = false
+                    message = result
+
+                    if (success) {
+                        onComplete()
+                    }
+                }
+            }
+        }
+    }
+
+    if (message.isNotBlank()) {
+        Spacer(Modifier.height(15.dp))
+        Text(message, color = Gold, fontSize = 13.sp)
+    }
 }
 
 @Composable
