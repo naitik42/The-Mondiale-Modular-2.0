@@ -51,8 +51,7 @@ object AuthService {
         callback: (Boolean, String) -> Unit
     ) {
         val redirect = URLEncoder.encode(
-            "mondiale://auth-callback",
-            "UTF-8"
+            "mondiale://auth-callback", "UTF-8"
         )
 
         val body = JSONObject().apply {
@@ -81,17 +80,13 @@ object AuthService {
 
             override fun onResponse(call: Call, response: Response) {
                 response.use {
-                    if (it.isSuccessful) {
-                        callback(
-                            true,
+                    callback(
+                        it.isSuccessful,
+                        if (it.isSuccessful)
                             "Password reset email sent. Check your inbox."
-                        )
-                    } else {
-                        callback(
-                            false,
+                        else
                             "Unable to send reset email. Please try again."
-                        )
-                    }
+                    )
                 }
             }
         })
@@ -141,10 +136,11 @@ object AuthService {
         })
     }
 
+    // Admin login now returns the verified session token and user ID.
     fun adminLogin(
         email: String,
         password: String,
-        callback: (Boolean, String) -> Unit
+        callback: (Boolean, String, String?, String?) -> Unit
     ) {
         val body = JSONObject().apply {
             put("email", email)
@@ -168,7 +164,12 @@ object AuthService {
 
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                callback(false, "Network error. Please try again.")
+                callback(
+                    false,
+                    "Network error. Please try again.",
+                    null,
+                    null
+                )
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -177,7 +178,12 @@ object AuthService {
                 }
 
                 if (!response.isSuccessful) {
-                    callback(false, "Login failed. Check your email and password.")
+                    callback(
+                        false,
+                        "Login failed. Check your email and password.",
+                        null,
+                        null
+                    )
                     return
                 }
 
@@ -188,14 +194,24 @@ object AuthService {
                         ?.optString("id").orEmpty()
 
                     if (token.isBlank() || userId.isBlank()) {
-                        callback(false, "Invalid authentication response.")
+                        callback(
+                            false,
+                            "Invalid authentication response.",
+                            null,
+                            null
+                        )
                         return
                     }
 
                     verifyAdmin(userId, token, callback)
 
                 } catch (e: Exception) {
-                    callback(false, "Unable to verify Admin account.")
+                    callback(
+                        false,
+                        "Unable to verify Admin account.",
+                        null,
+                        null
+                    )
                 }
             }
         })
@@ -204,7 +220,7 @@ object AuthService {
     private fun verifyAdmin(
         userId: String,
         token: String,
-        callback: (Boolean, String) -> Unit
+        callback: (Boolean, String, String?, String?) -> Unit
     ) {
         val url = SupabaseConfig.PROJECT_URL.trimEnd('/') +
             "/rest/v1/owner_accounts" +
@@ -222,13 +238,23 @@ object AuthService {
 
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                callback(false, "Admin verification network error.")
+                callback(
+                    false,
+                    "Admin verification network error.",
+                    null,
+                    null
+                )
             }
 
             override fun onResponse(call: Call, response: Response) {
                 response.use {
                     if (!it.isSuccessful) {
-                        callback(false, "Admin verification failed.")
+                        callback(
+                            false,
+                            "Admin verification failed.",
+                            null,
+                            null
+                        )
                         return
                     }
 
@@ -238,15 +264,27 @@ object AuthService {
                         )
 
                         if (result.length() > 0) {
-                            callback(true, "Admin login successful!")
+                            callback(
+                                true,
+                                "Admin login successful!",
+                                token,
+                                userId
+                            )
                         } else {
                             callback(
                                 false,
-                                "Access denied. This account is not an active Admin."
+                                "Access denied. This account is not an active Admin.",
+                                null,
+                                null
                             )
                         }
                     } catch (e: Exception) {
-                        callback(false, "Unable to read Admin verification.")
+                        callback(
+                            false,
+                            "Unable to read Admin verification.",
+                            null,
+                            null
+                        )
                     }
                 }
             }
@@ -296,7 +334,11 @@ object AuthService {
                                 token
                             )
                         } catch (e: Exception) {
-                            callback(false, "Unexpected server response.", null)
+                            callback(
+                                false,
+                                "Unexpected server response.",
+                                null
+                            )
                         }
                     } else {
                         callback(

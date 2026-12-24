@@ -94,6 +94,10 @@ fun MondialeApp(
 ) {
     var screen by remember { mutableStateOf("home") }
 
+    var adminAccessToken by remember { mutableStateOf<String?>(null) }
+    var adminUserId by remember { mutableStateOf<String?>(null) }
+    var adminEmail by remember { mutableStateOf("") }
+
     MaterialTheme {
         Column(
             modifier = Modifier
@@ -127,7 +131,8 @@ fun MondialeApp(
                     onComplete = onRecoveryComplete
                 )
             } else {
-                if (screen != "home") {
+
+                if (screen != "home" && screen != "admin_dashboard") {
                     OutlinedButton(
                         onClick = { screen = "home" },
                         modifier = Modifier.fillMaxWidth(),
@@ -142,6 +147,7 @@ fun MondialeApp(
                 }
 
                 when (screen) {
+
                     "home" -> {
                         Text(
                             "Welcome",
@@ -169,7 +175,25 @@ fun MondialeApp(
                     }
 
                     "employee" -> EmployeeScreen()
-                    "admin" -> AdminScreen()
+
+                    "admin" -> AdminScreen(
+                        onLoginSuccess = { token, userId, email ->
+                            adminAccessToken = token
+                            adminUserId = userId
+                            adminEmail = email
+                            screen = "admin_dashboard"
+                        }
+                    )
+
+                    "admin_dashboard" -> AdminDashboardScreen(
+                        adminEmail = adminEmail,
+                        onLogout = {
+                            adminAccessToken = null
+                            adminUserId = null
+                            adminEmail = ""
+                            screen = "home"
+                        }
+                    )
                 }
             }
 
@@ -370,7 +394,9 @@ fun EmployeeRegistrationForm() {
 }
 
 @Composable
-fun AdminScreen() {
+fun AdminScreen(
+    onLoginSuccess: (String, String, String) -> Unit
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -398,6 +424,7 @@ fun AdminScreen() {
 
     if (!forgotPassword) {
         Spacer(Modifier.height(12.dp))
+
         AppField("Admin Password", password, true) { password = it }
 
         Spacer(Modifier.height(22.dp))
@@ -412,10 +439,24 @@ fun AdminScreen() {
                 loading = true
                 message = "Verifying Admin account..."
 
-                AuthService.adminLogin(email.trim(), password) { _, result ->
+                AuthService.adminLogin(email.trim(), password) {
+                        success, result, token, userId ->
+
                     mainHandler.post {
                         loading = false
                         message = result
+
+                        if (
+                            success &&
+                            !token.isNullOrBlank() &&
+                            !userId.isNullOrBlank()
+                        ) {
+                            onLoginSuccess(
+                                token,
+                                userId,
+                                email.trim()
+                            )
+                        }
                     }
                 }
             }
@@ -429,6 +470,7 @@ fun AdminScreen() {
         ) {
             Text("Forgot Password?", color = Gold)
         }
+
     } else {
         Spacer(Modifier.height(20.dp))
 
@@ -471,6 +513,113 @@ fun AdminScreen() {
         color = Color.LightGray,
         fontSize = 12.sp
     )
+}
+
+@Composable
+fun AdminDashboardScreen(
+    adminEmail: String,
+    onLogout: () -> Unit
+) {
+    Text(
+        "ADMIN DASHBOARD",
+        color = Gold,
+        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold
+    )
+
+    Spacer(Modifier.height(10.dp))
+
+    Text(
+        "Welcome, Admin",
+        color = White,
+        fontSize = 21.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    Text(
+        adminEmail,
+        color = Color.LightGray,
+        fontSize = 13.sp
+    )
+
+    Spacer(Modifier.height(25.dp))
+
+    DashboardItem(
+        title = "Employee Management",
+        description = "Employee registration and approval module"
+    )
+
+    DashboardItem(
+        title = "Attendance",
+        description = "Present, Absent, Late and attendance records"
+    )
+
+    DashboardItem(
+        title = "Leave Requests",
+        description = "Review and manage employee leave applications"
+    )
+
+    DashboardItem(
+        title = "Reports",
+        description = "Monthly attendance and leave reports"
+    )
+
+    Spacer(Modifier.height(20.dp))
+
+    Text(
+        "Dashboard layout is ready. These modules still need backend integration.",
+        color = Color.LightGray,
+        fontSize = 12.sp
+    )
+
+    Spacer(Modifier.height(25.dp))
+
+    PortalButton("LOG OUT") {
+        onLogout()
+    }
+}
+
+@Composable
+fun DashboardItem(
+    title: String,
+    description: String
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF1C2B45)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Text(
+                title,
+                color = Gold,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                description,
+                color = White,
+                fontSize = 13.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                "Integration pending",
+                color = Color.LightGray,
+                fontSize = 11.sp
+            )
+        }
+    }
 }
 
 @Composable
