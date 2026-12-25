@@ -368,7 +368,13 @@ fun EmployeeRegistrationForm() {
             loading = true
             message = "Submitting registration..."
 
-            AuthService.register(email.trim(), password) { success, result, _ ->
+            AuthService.register(
+    email.trim(),
+    password,
+    mobile.trim(),
+    department.trim(),
+    location
+) { success, result, _ ->
                 mainHandler.post {
                     loading = false
                     message = if (success) {

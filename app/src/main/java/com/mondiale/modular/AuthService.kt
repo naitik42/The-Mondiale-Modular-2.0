@@ -13,21 +13,31 @@ object AuthService {
     private val client = OkHttpClient()
 
     fun register(
-        email: String,
-        password: String,
-        callback: (Boolean, String, String?) -> Unit
-    ) {
-        val body = JSONObject().apply {
-            put("email", email)
-            put("password", password)
-        }
-
-        sendRequest(
-            "/auth/v1/signup?redirect_to=mondiale%3A%2F%2Fauth-callback",
-            body,
-            callback
-        )
+    email: String,
+    password: String,
+    mobile: String,
+    department: String,
+    location: String,
+    callback: (Boolean, String, String?) -> Unit
+) {
+    val metadata = JSONObject().apply {
+        put("mobile_number", mobile.trim())
+        put("department", department.trim())
+        put("work_location", location)
     }
+
+    val body = JSONObject().apply {
+        put("email", email.trim())
+        put("password", password)
+        put("data", metadata)
+    }
+
+    sendRequest(
+        "/auth/v1/signup?redirect_to=mondiale%3A%2F%2Fauth-callback",
+        body,
+        callback
+    )
+}
 
     fun login(
         email: String,
