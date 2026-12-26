@@ -300,7 +300,107 @@ object AuthService {
             }
         })
     }
+fun getPendingEmployees(
+    token: String,
+    callback: (Boolean, String, JSONArray?) -> Unit
+) {
+    val url = SupabaseConfig.PROJECT_URL.trimEnd('/') +
+        "/rest/v1/employee_profiles" +
+        "?select=user_id,email,mobile_number,department,work_location,approval_status,created_at" +
+        "&approval_status=eq.pending" +
+        "&order=created_at.desc"
 
+    val request = Request.Builder()
+        .url(url)
+        .get()
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $token")
+        .addHeader("Accept", "application/json")
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Network error while loading employees.", null)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                if (!it.isSuccessful) {
+                    callback(false, "Unable to load pending employees.", null)
+                    return
+                }
+
+                try {
+                    val result = JSONArray(it.body?.string().orEmpty())
+                    callback(true, "Employees loaded successfully.", result)
+                } catch (e: Exception) {
+                    callback(false, "Unable to read employee data.", null)
+                }
+            }
+        }
+    })
+}
+
+fun updateEmployeeApproval(
+    token: String,
+    userId: String,
+    status: String,
+    callback: (Boolean, String) -> Unit
+) {
+    if (status != "approved" && status != "rejected") {
+        callback(false, "Invalid approval status.")
+        return
+    }
+
+    val url = SupabaseConfig.PROJECT_URL.trimEnd('/') +
+        "/rest/v1/employee_profiles" +
+        "?user_id=eq.$userId"
+
+    val body = JSONObject().apply {
+        put("approval_status", status)
+    }
+
+    val requestBody = RequestBody.create(
+        "application/json; charset=utf-8".toMediaType(),
+        body.toString()
+    )
+
+    val request = Request.Builder()
+        .url(url)
+        .patch(requestBody)
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $token")
+        .addHeader("Content-Type", "application/json")
+        .addHeader("Prefer", "return=representation")
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Network error while updating employee.")
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                if (!it.isSuccessful) {
+                    callback(false, "Unable to update employee approval.")
+                    return
+                }
+
+                try {
+                    val result = JSONArray(it.body?.string().orEmpty())
+
+                    if (result.length() > 0) {
+                        callback(true, "Employee $status successfully.")
+                    } else {
+                        callback(false, "No employee was updated. Check Admin permissions.")
+                    }
+                } catch (e: Exception) {
+                    callback(false, "Unable to verify approval update.")
+                }
+            }
+        }
+    })
+}
     private fun sendRequest(
         endpoint: String,
         data: JSONObject,

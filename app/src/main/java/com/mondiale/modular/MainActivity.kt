@@ -186,7 +186,8 @@ fun MondialeApp(
                     )
 
                     "admin_dashboard" -> AdminDashboardScreen(
-                        adminEmail = adminEmail,
+                      adminEmail = adminEmail,
+    adminToken = adminAccessToken.orEmpty(),
                         onLogout = {
                             adminAccessToken = null
                             adminUserId = null
@@ -524,8 +525,41 @@ fun AdminScreen(
 @Composable
 fun AdminDashboardScreen(
     adminEmail: String,
+    adminToken: String,
     onLogout: () -> Unit
 ) {
+    var employees by remember {
+        mutableStateOf(org.json.JSONArray())
+    }
+    var message by remember { mutableStateOf("Loading pending employees...") }
+    var loading by remember { mutableStateOf(false) }
+    var processingUserId by remember { mutableStateOf("") }
+
+    fun loadEmployees() {
+        loading = true
+        message = "Loading pending employees..."
+
+        AuthService.getPendingEmployees(adminToken) { success, result, data ->
+            mainHandler.post {
+                loading = false
+                if (success && data != null) {
+                    employees = data
+                    message = if (data.length() == 0) {
+                        "No pending employee registrations."
+                    } else {
+                        "${data.length()} pending employee(s) found."
+                    }
+                } else {
+                    message = result
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(adminToken) {
+        loadEmployees()
+    }
+
     Text(
         "ADMIN DASHBOARD",
         color = Gold,
@@ -542,18 +576,115 @@ fun AdminDashboardScreen(
         fontWeight = FontWeight.SemiBold
     )
 
+    Text(adminEmail, color = Color.LightGray, fontSize = 13.sp)
+
+    Spacer(Modifier.height(20.dp))
+
     Text(
-        adminEmail,
-        color = Color.LightGray,
-        fontSize = 13.sp
+        "EMPLOYEE MANAGEMENT",
+        color = Gold,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.Bold
     )
 
-    Spacer(Modifier.height(25.dp))
+    Spacer(Modifier.height(10.dp))
 
-    DashboardItem(
-        title = "Employee Management",
-        description = "Employee registration and approval module"
-    )
+    Button(
+        onClick = { loadEmployees() },
+        enabled = !loading,
+        colors = ButtonDefaults.buttonColors(containerColor = Gold)
+    ) {
+        Text("REFRESH EMPLOYEES", color = Navy)
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    Text(message, color = White, fontSize = 13.sp)
+
+    Spacer(Modifier.height(12.dp))
+
+    for (index in 0 until employees.length()) {
+        val employee = employees.optJSONObject(index) ?: continue
+        val userId = employee.optString("user_id")
+        val email = employee.optString("email", "No email")
+        val mobile = employee.optString("mobile_number", "Not provided")
+        val department = employee.optString("department", "Not provided")
+        val location = employee.optString("work_location", "Not provided")
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 7.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF1C2B45)
+            ),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(email, color = Gold, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(7.dp))
+                Text("Mobile: $mobile", color = White)
+                Text("Department: $department", color = White)
+                Text("Work Location: $location", color = White)
+                Text("Status: Pending", color = Color.LightGray)
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            processingUserId = userId
+                            AuthService.updateEmployeeApproval(
+                                adminToken, userId, "approved"
+                            ) { success, result ->
+                                mainHandler.post {
+                                    processingUserId = ""
+                                    message = result
+                                    if (success) loadEmployees()
+                                }
+                            }
+                        },
+                        enabled = processingUserId.isEmpty(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF247A4A)
+                        )
+                    ) {
+                        Text("APPROVE")
+                    }
+
+                    Button(
+                        onClick = {
+                            processingUserId = userId
+                            AuthService.updateEmployeeApproval(
+                                adminToken, userId, "rejected"
+                            ) { success, result ->
+                                mainHandler.post {
+                                    processingUserId = ""
+                                    message = result
+                                    if (success) loadEmployees()
+                                }
+                            }
+                        },
+                        enabled = processingUserId.isEmpty(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF9B3434)
+                        )
+                    ) {
+                        Text("REJECT")
+                    }
+                }
+
+                if (processingUserId == userId) {
+                    Text("Updating...", color = Gold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(20.dp))
 
     DashboardItem(
         title = "Attendance",
@@ -568,14 +699,6 @@ fun AdminDashboardScreen(
     DashboardItem(
         title = "Reports",
         description = "Monthly attendance and leave reports"
-    )
-
-    Spacer(Modifier.height(20.dp))
-
-    Text(
-        "Dashboard layout is ready. These modules still need backend integration.",
-        color = Color.LightGray,
-        fontSize = 12.sp
     )
 
     Spacer(Modifier.height(25.dp))
@@ -599,26 +722,16 @@ fun DashboardItem(
             containerColor = Color(0xFF1C2B45)
         )
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp)
-        ) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
                 title,
                 color = Gold,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
-
             Spacer(Modifier.height(6.dp))
-
-            Text(
-                description,
-                color = White,
-                fontSize = 13.sp
-            )
-
+            Text(description, color = White, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-
             Text(
                 "Integration pending",
                 color = Color.LightGray,
