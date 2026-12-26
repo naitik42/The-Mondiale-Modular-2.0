@@ -401,6 +401,48 @@ fun updateEmployeeApproval(
         }
     })
 }
+
+    fun getAttendanceRecords(
+        token: String,
+        callback: (Boolean, String, JSONArray?) -> Unit
+    ) {
+        val url = SupabaseConfig.PROJECT_URL.trimEnd('/') +
+            "/rest/v1/attendance" +
+            "?select=id,employee_id,attendance_date,check_in_at,check_in_address,check_out_at,check_out_address,attendance_type,admin_reason" +
+            "&order=attendance_date.desc" +
+            "&limit=100"
+
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer $token")
+            .addHeader("Accept", "application/json")
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Network error while loading attendance.", null)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    if (!it.isSuccessful) {
+                        callback(false, "Unable to load attendance records.", null)
+                        return
+                    }
+
+                    try {
+                        val result = JSONArray(it.body?.string().orEmpty())
+                        callback(true, "Attendance records loaded.", result)
+                    } catch (e: Exception) {
+                        callback(false, "Unable to read attendance data.", null)
+                    }
+                }
+            }
+        })
+    }
+
     private fun sendRequest(
         endpoint: String,
         data: JSONObject,

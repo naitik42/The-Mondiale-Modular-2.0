@@ -534,6 +534,16 @@ fun AdminDashboardScreen(
     var message by remember { mutableStateOf("Loading pending employees...") }
     var loading by remember { mutableStateOf(false) }
     var processingUserId by remember { mutableStateOf("") }
+    var attendanceRecords by remember {
+        mutableStateOf(org.json.JSONArray())
+    }
+    var attendanceMessage by remember {
+        mutableStateOf("Attendance records not loaded.")
+    }
+    var attendanceLoading by remember {
+        mutableStateOf(false)
+    }
+
 
     fun loadEmployees() {
         loading = true
@@ -551,6 +561,30 @@ fun AdminDashboardScreen(
                     }
                 } else {
                     message = result
+                }
+            }
+        }
+    }
+
+
+    fun loadAttendanceRecords() {
+        attendanceLoading = true
+        attendanceMessage = "Loading attendance records..."
+
+        AuthService.getAttendanceRecords(adminToken) { success, result, data ->
+            mainHandler.post {
+                attendanceLoading = false
+
+                if (success && data != null) {
+                    attendanceRecords = data
+                    attendanceMessage =
+                        if (data.length() == 0) {
+                            "No attendance records found."
+                        } else {
+                            "${data.length()} attendance record(s) found."
+                        }
+                } else {
+                    attendanceMessage = result
                 }
             }
         }
@@ -686,10 +720,75 @@ fun AdminDashboardScreen(
 
     Spacer(Modifier.height(20.dp))
 
-    DashboardItem(
-        title = "Attendance",
-        description = "Present, Absent, Late and attendance records"
+
+    Spacer(Modifier.height(20.dp))
+
+    Text(
+        "ATTENDANCE RECORDS",
+        color = Gold,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.Bold
     )
+
+    Spacer(Modifier.height(10.dp))
+
+    Button(
+        onClick = { loadAttendanceRecords() },
+        enabled = !attendanceLoading,
+        colors = ButtonDefaults.buttonColors(containerColor = Gold)
+    ) {
+        Text(
+            if (attendanceLoading) "LOADING..." else "REFRESH ATTENDANCE",
+            color = Navy
+        )
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    Text(attendanceMessage, color = White, fontSize = 13.sp)
+
+    Spacer(Modifier.height(10.dp))
+
+    for (index in 0 until attendanceRecords.length()) {
+        val record = attendanceRecords.optJSONObject(index) ?: continue
+
+        val employeeId = record.optString("employee_id", "Unknown")
+        val date = record.optString("attendance_date", "Not available")
+        val checkIn = record.optString("check_in_at", "Not recorded")
+        val checkInAddress = record.optString("check_in_address", "Not available")
+        val checkOut = record.optString("check_out_at", "Not recorded")
+        val checkOutAddress = record.optString("check_out_address", "Not available")
+        val type = record.optString("attendance_type", "Unknown")
+        val reason = record.optString("admin_reason", "")
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 7.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF1C2B45)
+            ),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Date: $date", color = Gold, fontWeight = FontWeight.Bold)
+                Text("Employee ID: $employeeId", color = White)
+                Spacer(Modifier.height(8.dp))
+                Text("Check-in: $checkIn", color = White)
+                Text("Check-in location: $checkInAddress", color = Color.LightGray)
+                Spacer(Modifier.height(8.dp))
+                Text("Check-out: $checkOut", color = White)
+                Text("Check-out location: $checkOutAddress", color = Color.LightGray)
+                Spacer(Modifier.height(8.dp))
+                Text("Type: $type", color = Gold)
+
+                if (reason.isNotBlank()) {
+                    Text("Admin reason: $reason", color = Color.LightGray)
+                }
+            }
+        }
+    }
+
 
     DashboardItem(
         title = "Leave Requests",
