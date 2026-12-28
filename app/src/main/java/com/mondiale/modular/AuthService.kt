@@ -55,6 +55,50 @@ object AuthService {
             callback
         )
     }
+    fun getEmployeeProfile(
+        accessToken: String,
+        callback: (Boolean, String, JSONObject?) -> Unit
+    ) {
+        val request = Request.Builder()
+            .url(
+                SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/rest/v1/employee_profiles?select=user_id,email,approval_status,department,work_location,mobile_number&limit=1"
+            )
+            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer $accessToken")
+            .addHeader("Accept", "application/json")
+            .get()
+            .build()
+
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(false, "Network error. Please try again.", null)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val responseText = it.body?.string().orEmpty()
+
+                    if (!it.isSuccessful) {
+                        callback(false, "Unable to verify employee approval.", null)
+                        return
+                    }
+
+                    try {
+                        val profiles = JSONArray(responseText)
+
+                        if (profiles.length() == 0) {
+                            callback(false, "Employee profile not found.", null)
+                        } else {
+                            callback(true, "Profile loaded.", profiles.getJSONObject(0))
+                        }
+                    } catch (e: Exception) {
+                        callback(false, "Invalid profile response.", null)
+                    }
+                }
+            }
+        })
+    }
 
     fun requestPasswordReset(
         email: String,

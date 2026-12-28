@@ -97,6 +97,9 @@ fun MondialeApp(
     var adminAccessToken by remember { mutableStateOf<String?>(null) }
     var adminUserId by remember { mutableStateOf<String?>(null) }
     var adminEmail by remember { mutableStateOf("") }
+    var employeeAccessToken by remember { mutableStateOf<String?>(null) }
+    var employeeEmail by remember { mutableStateOf("") }
+    var employeeUserId by remember { mutableStateOf<String?>(null) }
 
     MaterialTheme {
         Column(
@@ -174,8 +177,14 @@ fun MondialeApp(
                         }
                     }
 
-                    "employee" -> EmployeeScreen()
-
+                    "employee" -> EmployeeScreen(
+    onLoginSuccess = { token, email, userId ->
+        employeeAccessToken = token
+        employeeEmail = email
+        employeeUserId = userId
+        screen = "employee_dashboard"
+    }
+)
                     "admin" -> AdminScreen(
                         onLoginSuccess = { token, userId, email ->
                             adminAccessToken = token
@@ -193,12 +202,23 @@ fun MondialeApp(
                             adminUserId = null
                             adminEmail = ""
                             screen = "home"
-                        }
-                    )
-                }
-            }
 
-            Spacer(Modifier.height(45.dp))
+
+                    }
+    )
+
+    "employee_dashboard" -> EmployeeDashboardScreen(
+        employeeEmail = employeeEmail,
+        employeeToken = employeeAccessToken.orEmpty(),
+        onLogout = {
+            employeeAccessToken = null
+            employeeUserId = null
+            employeeEmail = ""
+            screen = "home"
+        }
+    )
+}
+Spacer(Modifier.height(45.dp))
 
             Text(
                 "PREMIUM ATTENDANCE & MANAGEMENT SYSTEM",
@@ -210,7 +230,7 @@ fun MondialeApp(
 }
 
 @Composable
-fun EmployeeScreen() {
+fun EmployeeScreen(onLoginSuccess: (String, String, String) -> Unit) {
     var showRegistration by remember { mutableStateOf(false) }
 
     Text(
@@ -249,12 +269,58 @@ fun EmployeeScreen() {
     if (showRegistration) {
         EmployeeRegistrationForm()
     } else {
-        EmployeeLoginForm()
+        EmployeeLoginForm(onLoginSuccess)
+        }
+}
+@Composable
+fun EmployeeDashboardScreen(
+    employeeEmail: String,
+    employeeToken: String,
+    onLogout: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Navy)
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "EMPLOYEE DASHBOARD",
+            color = Gold,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "Welcome",
+            color = White,
+            fontSize = 22.sp
+        )
+
+        Text(
+            employeeEmail,
+            color = Color.LightGray,
+            fontSize = 15.sp
+        )
+
+        Spacer(Modifier.height(35.dp))
+
+        Button(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("LOG OUT")
+        }
     }
 }
 
 @Composable
-fun EmployeeLoginForm() {
+fun EmployeeLoginForm(
+    onLoginSuccess: (String, String, String) -> Unit
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -280,15 +346,47 @@ fun EmployeeLoginForm() {
             message = "Please enter email and password."
         } else {
             loading = true
-            message = "Connecting to Supabase..."
+            message = "Verifying login..."
 
             AuthService.login(email.trim(), password) { success, result, token ->
-                mainHandler.post {
-                    loading = false
-                    message = if (success && token != null) {
-                        "Authentication successful! Employee approval verification is still pending."
-                    } else {
-                        result
+                if (!success || token.isNullOrBlank()) {
+                    mainHandler.post {
+                        loading = false
+                        message = result
+                    }
+                } else {
+                    AuthService.getEmployeeProfile(token) {
+                            profileSuccess, profileMessage, profile ->
+
+                        mainHandler.post {
+                            loading = false
+
+                            if (!profileSuccess || profile == null) {
+                                message = profileMessage
+                            } else {
+                                when (profile.optString("approval_status")) {
+                                    "approved" -> {
+    onLoginSuccess(
+        token,
+        email.trim(),
+        profile.optString("user_id")
+    )
+}
+
+                                    "pending" -> {
+                                        message = "Your registration is pending Admin approval."
+                                    }
+
+                                    "rejected" -> {
+                                        message = "Your registration was rejected. Contact Admin."
+                                    }
+
+                                    else -> {
+                                        message = "Unable to verify your approval status."
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
