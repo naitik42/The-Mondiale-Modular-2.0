@@ -227,6 +227,7 @@ Spacer(Modifier.height(45.dp))
             )
         }
     }
+  }
 }
 
 @Composable
