@@ -43,6 +43,12 @@ dependencies {
 
     // Internet communication
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+// Camera for attendance selfie
+implementation("androidx.camera:camera-camera2:1.4.2")
+implementation("androidx.camera:camera-lifecycle:1.4.2")
+implementation("androidx.camera:camera-view:1.4.2")
 
+// GPS location
+implementation("com.google.android.gms:play-services-location:21.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

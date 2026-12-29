@@ -445,7 +445,101 @@ fun updateEmployeeApproval(
         }
     })
 }
+fun employeeCheckIn(
+    token: String,
+    latitude: Double,
+    longitude: Double,
+    address: String,
+    selfiePath: String,
+    callback: (Boolean, String) -> Unit
+) {
+    val body = JSONObject().apply {
+        put("p_lat", latitude)
+        put("p_long", longitude)
+        put("p_address", address)
+        put("p_selfie_path", selfiePath)
+    }
 
+    val request = Request.Builder()
+        .url(
+            SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/rest/v1/rpc/employee_check_in"
+        )
+        .post(
+            RequestBody.create(
+                "application/json; charset=utf-8".toMediaType(),
+                body.toString()
+            )
+        )
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $token")
+        .addHeader("Content-Type", "application/json")
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Network error during check-in.")
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                callback(
+                    it.isSuccessful,
+                    if (it.isSuccessful) "Check-in successful."
+                    else "Check-in failed. Please try again."
+                )
+            }
+        }
+    })
+}
+
+fun employeeCheckOut(
+    token: String,
+    latitude: Double,
+    longitude: Double,
+    address: String,
+    selfiePath: String,
+    callback: (Boolean, String) -> Unit
+) {
+    val body = JSONObject().apply {
+        put("p_lat", latitude)
+        put("p_long", longitude)
+        put("p_address", address)
+        put("p_selfie_path", selfiePath)
+    }
+
+    val request = Request.Builder()
+        .url(
+            SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/rest/v1/rpc/employee_check_out"
+        )
+        .post(
+            RequestBody.create(
+                "application/json; charset=utf-8".toMediaType(),
+                body.toString()
+            )
+        )
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $token")
+        .addHeader("Content-Type", "application/json")
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Network error during check-out.")
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                callback(
+                    it.isSuccessful,
+                    if (it.isSuccessful) "Check-out successful."
+                    else "Check-out failed. Please try again."
+                )
+            }
+        }
+    })
+}
     fun getAttendanceRecords(
         token: String,
         callback: (Boolean, String, JSONArray?) -> Unit
