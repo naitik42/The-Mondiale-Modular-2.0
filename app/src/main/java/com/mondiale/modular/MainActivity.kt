@@ -6,6 +6,11 @@ import android.os.Handler
 import android.os.Looper
 import android.content.Intent
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -279,6 +284,27 @@ fun EmployeeDashboardScreen(
     employeeToken: String,
     onLogout: () -> Unit
 ) {
+var permissionMessage by remember {
+    mutableStateOf("")
+}
+
+val permissionLauncher =
+    rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+
+        val cameraGranted =
+            permissions[Manifest.permission.CAMERA] == true
+
+        val locationGranted =
+            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+
+        permissionMessage = if (cameraGranted && locationGranted) {
+            "Camera and GPS permissions granted."
+        } else {
+            "Camera and GPS permissions are required."
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -306,7 +332,32 @@ fun EmployeeDashboardScreen(
             color = Color.LightGray,
             fontSize = 15.sp
         )
+Spacer(Modifier.height(20.dp))
 
+Button(
+    onClick = {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.CAMERA,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
+        )
+    },
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("ENABLE CAMERA & GPS")
+}
+
+if (permissionMessage.isNotBlank()) {
+    Spacer(Modifier.height(12.dp))
+
+    Text(
+        permissionMessage,
+        color = Gold
+    )
+}
+
+Spacer(Modifier.height(20.dp))
         Spacer(Modifier.height(35.dp))
 
         Button(
