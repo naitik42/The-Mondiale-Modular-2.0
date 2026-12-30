@@ -14,6 +14,9 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import java.io.File
 import androidx.camera.core.Preview
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -1130,6 +1133,18 @@ fun CameraPreview(
         PreviewView(context)
     }
 
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(
+                ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            )
+            .build()
+    }
+
+    var captureMessage by remember {
+        mutableStateOf("Camera ready")
+    }
+
     LaunchedEffect(Unit) {
         val cameraProviderFuture =
             ProcessCameraProvider.getInstance(context)
@@ -1146,30 +1161,76 @@ fun CameraPreview(
                         previewView.surfaceProvider
                 }
 
-            val cameraSelector =
-                CameraSelector.DEFAULT_FRONT_CAMERA
-
             try {
                 cameraProvider.unbindAll()
 
                 cameraProvider.bindToLifecycle(
                     lifecycleOwner,
-                    cameraSelector,
-                    preview
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    preview,
+                    imageCapture
                 )
             } catch (e: Exception) {
-                android.util.Log.e(
-                    "MondialeCamera",
-                    "Camera preview failed",
-                    e
-                )
+                captureMessage = "Camera failed: ${e.message}"
             }
 
         }, ContextCompat.getMainExecutor(context))
     }
 
-    AndroidView(
-        factory = { previewView },
-        modifier = modifier
-    )
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+        )
+
+        Spacer(Modifier.height(15.dp))
+
+        Button(
+            onClick = {
+                val photoFile = File(
+                    context.cacheDir,
+                    "selfie_${System.currentTimeMillis()}.jpg"
+                )
+
+                val outputOptions =
+                    ImageCapture.OutputFileOptions
+                        .Builder(photoFile)
+                        .build()
+
+                imageCapture.takePicture(
+                    outputOptions,
+                    ContextCompat.getMainExecutor(context),
+                    object : ImageCapture.OnImageSavedCallback {
+
+                        override fun onImageSaved(
+                            output: ImageCapture.OutputFileResults
+                        ) {
+                            captureMessage =
+                                "Selfie captured successfully!"
+                        }
+
+                        override fun onError(
+                            exception: ImageCaptureException
+                        ) {
+                            captureMessage =
+                                "Capture failed: ${exception.message}"
+                        }
+                    }
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("CAPTURE SELFIE")
+        }
+
+        Text(
+            captureMessage,
+            color = Gold
+        )
+    }
 }
