@@ -964,10 +964,6 @@ fun AdminDashboardScreen(
         description = "Review and manage employee leave applications"
     )
 
-    DashboardItem(
-        title = "Reports",
-        description = "Monthly attendance and leave reports"
-    )
 
     Spacer(Modifier.height(25.dp))
 
