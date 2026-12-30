@@ -372,10 +372,8 @@ if (permissionMessage.isNotBlank()) {
         Spacer(Modifier.height(20.dp))
 
         CameraPreview(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(280.dp)
-        )
+    modifier = Modifier.fillMaxWidth()
+       )
     }
 }
 
