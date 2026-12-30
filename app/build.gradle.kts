@@ -40,7 +40,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.navigation:navigation-compose:2.8.9")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     // Internet communication
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 // Camera for attendance selfie

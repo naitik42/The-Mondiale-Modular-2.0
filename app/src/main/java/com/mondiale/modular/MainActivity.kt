@@ -11,6 +11,13 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -355,6 +362,18 @@ if (permissionMessage.isNotBlank()) {
         permissionMessage,
         color = Gold
     )
+
+    if (permissionMessage ==
+        "Camera and GPS permissions granted."
+    ) {
+        Spacer(Modifier.height(20.dp))
+
+        CameraPreview(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+        )
+    }
 }
 
 Spacer(Modifier.height(20.dp))
@@ -1103,4 +1122,58 @@ fun PortalButton(
             fontSize = 14.sp
         )
     }
+}
+@Composable
+fun CameraPreview(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val previewView = remember {
+        PreviewView(context)
+    }
+
+    LaunchedEffect(Unit) {
+        val cameraProviderFuture =
+            ProcessCameraProvider.getInstance(context)
+
+        cameraProviderFuture.addListener({
+
+            val cameraProvider =
+                cameraProviderFuture.get()
+
+            val preview = Preview.Builder()
+                .build()
+                .also {
+                    it.surfaceProvider =
+                        previewView.surfaceProvider
+                }
+
+            val cameraSelector =
+                CameraSelector.DEFAULT_FRONT_CAMERA
+
+            try {
+                cameraProvider.unbindAll()
+
+                cameraProvider.bindToLifecycle(
+                    lifecycleOwner,
+                    cameraSelector,
+                    preview
+                )
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "MondialeCamera",
+                    "Camera preview failed",
+                    e
+                )
+            }
+
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    AndroidView(
+        factory = { previewView },
+        modifier = modifier
+    )
 }
