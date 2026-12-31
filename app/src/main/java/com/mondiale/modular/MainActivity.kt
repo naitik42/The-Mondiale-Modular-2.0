@@ -209,42 +209,43 @@ fun MondialeApp(
                         }
                     )
 
-                    "admin_dashboard" -> AdminDashboardScreen(
-                      adminEmail = adminEmail,
-    adminToken = adminAccessToken.orEmpty(),
+                                        "admin_dashboard" -> AdminDashboardScreen(
+                        adminEmail = adminEmail,
+                        adminToken = adminAccessToken.orEmpty(),
                         onLogout = {
                             adminAccessToken = null
                             adminUserId = null
                             adminEmail = ""
                             screen = "home"
+                        }
+                    )
 
+                    "employee_dashboard" -> EmployeeDashboardScreen(
+                        employeeEmail = employeeEmail,
+                        employeeToken = employeeAccessToken.orEmpty(),
+                        employeeUserId = employeeUserId.orEmpty(),
+                        onLogout = {
+                            employeeAccessToken = null
+                            employeeUserId = null
+                            employeeEmail = ""
+                            screen = "home"
+                        }
+                    )
 
-                    }
-    )
+                }
 
-"employee_dashboard" -> EmployeeDashboardScreen(
-    employeeEmail = employeeEmail,
-    employeeToken = employeeAccessToken.orEmpty(),
-    employeeUserId = employeeUserId.orEmpty(),
-    onLogout = {
-        employeeAccessToken = null
-        employeeUserId = null
-        employeeEmail = ""
-        screen = "home"
-    }
-)
+                Spacer(Modifier.height(45.dp))
 
-Spacer(Modifier.height(45.dp))
-
-            Text(
-                "PREMIUM ATTENDANCE & MANAGEMENT SYSTEM",
-                color = Gold,
-                fontSize = 10.sp
-            )
+                Text(
+                    "PREMIUM ATTENDANCE & MANAGEMENT SYSTEM",
+                    color = Gold,
+                    fontSize = 10.sp
+                )
+            }
         }
     }
-  }
 }
+
 
 @Composable
 fun EmployeeScreen(onLoginSuccess: (String, String, String) -> Unit) {
