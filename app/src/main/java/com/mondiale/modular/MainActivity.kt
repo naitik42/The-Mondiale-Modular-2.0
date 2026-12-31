@@ -222,17 +222,18 @@ fun MondialeApp(
                     }
     )
 
-    "employee_dashboard" -> EmployeeDashboardScreen(
-        employeeEmail = employeeEmail,
-        employeeToken = employeeAccessToken.orEmpty(),
-        onLogout = {
-            employeeAccessToken = null
-            employeeUserId = null
-            employeeEmail = ""
-            screen = "home"
-        }
-    )
-}
+"employee_dashboard" -> EmployeeDashboardScreen(
+    employeeEmail = employeeEmail,
+    employeeToken = employeeAccessToken.orEmpty(),
+    employeeUserId = employeeUserId.orEmpty(),
+    onLogout = {
+        employeeAccessToken = null
+        employeeUserId = null
+        employeeEmail = ""
+        screen = "home"
+    }
+)
+
 Spacer(Modifier.height(45.dp))
 
             Text(
@@ -292,6 +293,7 @@ fun EmployeeScreen(onLoginSuccess: (String, String, String) -> Unit) {
 fun EmployeeDashboardScreen(
     employeeEmail: String,
     employeeToken: String,
+    employeeUserId: String,
     onLogout: () -> Unit
 ) {
 var permissionMessage by remember {
@@ -372,8 +374,10 @@ if (permissionMessage.isNotBlank()) {
         Spacer(Modifier.height(20.dp))
 
         CameraPreview(
+    employeeToken = employeeToken,
+    employeeUserId = employeeUserId,
     modifier = Modifier.fillMaxWidth()
-       )
+)
     }
 }
 
@@ -427,8 +431,8 @@ fun EmployeeLoginForm(
                         message = result
                     }
                 } else {
-                    AuthService.getEmployeeProfile(token) {
-                            profileSuccess, profileMessage, profile ->
+                    AuthService.getEmployeeProfile(token, email.trim()) {
+                  profileSuccess, profileMessage, profile ->
 
                         mainHandler.post {
                             loading = false
@@ -1122,6 +1126,8 @@ fun PortalButton(
 }
 @Composable
 fun CameraPreview(
+    employeeToken: String,
+    employeeUserId: String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1205,12 +1211,27 @@ fun CameraPreview(
                     ContextCompat.getMainExecutor(context),
                     object : ImageCapture.OnImageSavedCallback {
 
-                        override fun onImageSaved(
-                            output: ImageCapture.OutputFileResults
-                        ) {
-                            captureMessage =
-                                "Selfie captured successfully!"
-                        }
+
+override fun onImageSaved(
+    output: ImageCapture.OutputFileResults
+) {
+    captureMessage = "Uploading selfie..."
+
+    AuthService.uploadAttendanceSelfie(
+        token = employeeToken,
+        employeeUserId = employeeUserId,
+        photoFile = photoFile
+    ) { success, result ->
+
+        ContextCompat.getMainExecutor(context).execute {
+            captureMessage = if (success) {
+                "Selfie uploaded successfully!"
+            } else {
+                result
+            }
+        }
+    }
+}
 
                         override fun onError(
                             exception: ImageCaptureException

@@ -55,51 +55,53 @@ object AuthService {
             callback
         )
     }
-    fun getEmployeeProfile(
-        accessToken: String,
-        callback: (Boolean, String, JSONObject?) -> Unit
-    ) {
-        val request = Request.Builder()
-            .url(
-                SupabaseConfig.PROJECT_URL.trimEnd('/') +
-                "/rest/v1/employee_profiles?select=user_id,email,approval_status,department,work_location,mobile_number&limit=1"
-            )
-            .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
-            .addHeader("Authorization", "Bearer $accessToken")
-            .addHeader("Accept", "application/json")
-            .get()
-            .build()
+fun getEmployeeProfile(
+    accessToken: String,
+    email: String,
+    callback: (Boolean, String, JSONObject?) -> Unit
+) {
+    val encodedEmail = URLEncoder.encode(email.trim(), "UTF-8")
 
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                callback(false, "Network error. Please try again.", null)
-            }
+    val request = Request.Builder()
+        .url(
+            SupabaseConfig.PROJECT_URL.trimEnd('/') +
+            "/rest/v1/employee_profiles?select=user_id,email,approval_status,department,work_location,mobile_number&email=eq.$encodedEmail&limit=1"
+        )
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $accessToken")
+        .addHeader("Accept", "application/json")
+        .get()
+        .build()
 
-            override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    val responseText = it.body?.string().orEmpty()
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Network error. Please try again.", null)
+        }
 
-                    if (!it.isSuccessful) {
-                        callback(false, "Unable to verify employee approval.", null)
-                        return
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                val responseText = it.body?.string().orEmpty()
+
+                if (!it.isSuccessful) {
+                    callback(false, "Unable to verify employee approval.", null)
+                    return
+                }
+
+                try {
+                    val profiles = JSONArray(responseText)
+
+                    if (profiles.length() == 0) {
+                        callback(false, "Employee profile not found.", null)
+                    } else {
+                        callback(true, "Profile loaded.", profiles.getJSONObject(0))
                     }
-
-                    try {
-                        val profiles = JSONArray(responseText)
-
-                        if (profiles.length() == 0) {
-                            callback(false, "Employee profile not found.", null)
-                        } else {
-                            callback(true, "Profile loaded.", profiles.getJSONObject(0))
-                        }
-                    } catch (e: Exception) {
-                        callback(false, "Invalid profile response.", null)
-                    }
+                } catch (e: Exception) {
+                    callback(false, "Invalid profile response.", null)
                 }
             }
-        })
-    }
-
+        }
+    })
+}
     fun requestPasswordReset(
         email: String,
         callback: (Boolean, String) -> Unit
@@ -641,4 +643,46 @@ fun employeeCheckOut(
             }
         })
     }
+
+fun uploadAttendanceSelfie(
+    token: String,
+    employeeUserId: String,
+    photoFile: java.io.File,
+    callback: (Boolean, String) -> Unit
+) {
+    val fileName = photoFile.name
+    val storagePath = "$employeeUserId/$fileName"
+
+    val request = Request.Builder()
+        .url(
+            SupabaseConfig.PROJECT_URL.trimEnd('/') +
+                "/storage/v1/object/attendance-selfies/$storagePath"
+        )
+        .post(
+            RequestBody.create(
+                "image/jpeg".toMediaType(),
+                photoFile
+            )
+        )
+        .addHeader("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        .addHeader("Authorization", "Bearer $token")
+        .addHeader("Content-Type", "image/jpeg")
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            callback(false, "Selfie upload failed. Check internet.")
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                callback(
+                    it.isSuccessful,
+                    if (it.isSuccessful) storagePath
+                    else "Selfie upload failed. Please try again."
+                )
+            }
+        }
+    })
+}
 }
