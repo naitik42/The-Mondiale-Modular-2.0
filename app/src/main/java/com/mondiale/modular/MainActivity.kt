@@ -291,33 +291,42 @@ fun EmployeeScreen(onLoginSuccess: (String, String, String) -> Unit) {
         }
 }
 @Composable
+@Composable
 fun EmployeeDashboardScreen(
     employeeEmail: String,
     employeeToken: String,
     employeeUserId: String,
     onLogout: () -> Unit
 ) {
-var permissionMessage by remember {
-    mutableStateOf("")
-}
-
-val permissionLauncher =
-    rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-
-        val cameraGranted =
-            permissions[Manifest.permission.CAMERA] == true
-
-        val locationGranted =
-            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
-
-        permissionMessage = if (cameraGranted && locationGranted) {
-            "Camera and GPS permissions granted."
-        } else {
-            "Camera and GPS permissions are required."
-        }
+    var permissionMessage by remember {
+        mutableStateOf("")
     }
+
+    var cameraOpen by remember {
+        mutableStateOf(false)
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
+
+            val cameraGranted =
+                permissions[Manifest.permission.CAMERA] == true
+
+            val locationGranted =
+                permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+
+            if (cameraGranted && locationGranted) {
+                permissionMessage = "Camera and GPS permissions granted."
+                cameraOpen = true
+            } else {
+                permissionMessage =
+                    "Camera and GPS permissions are required."
+                cameraOpen = false
+            }
+        }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -345,44 +354,49 @@ val permissionLauncher =
             color = Color.LightGray,
             fontSize = 15.sp
         )
-Spacer(Modifier.height(20.dp))
 
-Button(
-    onClick = {
-        permissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.CAMERA,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            )
-        )
-    },
-    modifier = Modifier.fillMaxWidth()
-) {
-    Text("ENABLE CAMERA & GPS")
-}
-
-if (permissionMessage.isNotBlank()) {
-    Spacer(Modifier.height(12.dp))
-
-    Text(
-        permissionMessage,
-        color = Gold
-    )
-
-    if (permissionMessage ==
-        "Camera and GPS permissions granted."
-    ) {
         Spacer(Modifier.height(20.dp))
 
-        CameraPreview(
-    employeeToken = employeeToken,
-    employeeUserId = employeeUserId,
-    modifier = Modifier.fillMaxWidth()
-)
-    }
-}
+        Button(
+            onClick = {
+                if (cameraOpen) {
+                    cameraOpen = false
+                } else {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.CAMERA,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (cameraOpen) "CLOSE CAMERA"
+                else "ENABLE CAMERA & GPS"
+            )
+        }
 
-Spacer(Modifier.height(20.dp))
+        if (permissionMessage.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                permissionMessage,
+                color = Gold
+            )
+        }
+
+        if (cameraOpen) {
+            Spacer(Modifier.height(20.dp))
+
+            CameraPreview(
+                employeeToken = employeeToken,
+                employeeUserId = employeeUserId,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
         Spacer(Modifier.height(35.dp))
 
         Button(
@@ -1133,7 +1147,16 @@ fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraProviderFuture =
+    remember { ProcessCameraProvider.getInstance(context) }
 
+DisposableEffect(lifecycleOwner) {
+    onDispose {
+        cameraProviderFuture.addListener({
+            cameraProviderFuture.get().unbindAll()
+        }, ContextCompat.getMainExecutor(context))
+    }
+}
     val previewView = remember {
         PreviewView(context)
     }
@@ -1151,9 +1174,6 @@ fun CameraPreview(
     }
 
     LaunchedEffect(Unit) {
-        val cameraProviderFuture =
-            ProcessCameraProvider.getInstance(context)
-
         cameraProviderFuture.addListener({
 
             val cameraProvider =
