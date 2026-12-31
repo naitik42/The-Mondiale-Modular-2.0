@@ -291,7 +291,6 @@ fun EmployeeScreen(onLoginSuccess: (String, String, String) -> Unit) {
         }
 }
 @Composable
-@Composable
 fun EmployeeDashboardScreen(
     employeeEmail: String,
     employeeToken: String,
