@@ -1,4 +1,4 @@
-
+²
 package com.mondiale.modular
 
 import android.os.Bundle
@@ -7,6 +7,14 @@ import android.os.Looper
 import android.content.Intent
 import android.net.Uri
 import android.Manifest
+import android.location.Location
+import android.location.Geocoder
+import android.location.LocationManager
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import java.util.Locale
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -304,7 +312,68 @@ fun EmployeeDashboardScreen(
     var cameraOpen by remember {
         mutableStateOf(false)
     }
+    var gpsMessage by remember {
+        mutableStateOf("Location not fetched")
+    }
 
+    var currentLatitude by remember {
+        mutableStateOf<Double?>(null)
+    }
+
+    var currentLongitude by remember {
+        mutableStateOf<Double?>(null)
+    }
+
+    val context = LocalContext.current
+
+    val fusedLocationClient = remember(context) {
+        LocationServices.getFusedLocationProviderClient(context)
+    }
+
+    fun fetchEmployeeLocation() {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted && !coarseGranted) {
+            gpsMessage = "Location permission required"
+            return
+        }
+
+        gpsMessage = "Fetching GPS location..."
+
+        try {
+            val cancellationToken = CancellationTokenSource()
+
+            fusedLocationClient.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                cancellationToken.token
+            ).addOnSuccessListener { location ->
+
+                if (location != null) {
+                    currentLatitude = location.latitude
+                    currentLongitude = location.longitude
+
+                    gpsMessage =
+                        "GPS captured: ${location.latitude}, ${location.longitude}"
+                } else {
+                    gpsMessage = "Location unavailable. Please try again."
+                }
+
+            }.addOnFailureListener { error ->
+                gpsMessage = "GPS error: ${error.message}"
+            }
+
+        } catch (e: SecurityException) {
+            gpsMessage = "Location permission denied"
+        }
+    }
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
@@ -318,6 +387,7 @@ fun EmployeeDashboardScreen(
 
             if (cameraGranted && locationGranted) {
                 permissionMessage = "Camera and GPS permissions granted."
+                fetchEmployeeLocation()
                 cameraOpen = true
             } else {
                 permissionMessage =
@@ -325,7 +395,6 @@ fun EmployeeDashboardScreen(
                 cameraOpen = false
             }
         }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -376,7 +445,21 @@ fun EmployeeDashboardScreen(
                 else "ENABLE CAMERA & GPS"
             )
         }
+        Spacer(Modifier.height(12.dp))
 
+        Text(
+            text = gpsMessage,
+            color = Gold,
+            fontSize = 14.sp
+        )
+
+        if (currentLatitude != null && currentLongitude != null) {
+            Text(
+                text = "Latitude: $currentLatitude\nLongitude: $currentLongitude",
+                color = White,
+                fontSize = 13.sp
+            )
+        }
         if (permissionMessage.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
 
