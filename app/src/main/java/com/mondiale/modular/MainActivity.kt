@@ -1,4 +1,3 @@
-²
 package com.mondiale.modular
 
 import android.os.Bundle
